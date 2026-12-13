@@ -1,0 +1,30 @@
+{
+  // EasySink — English books, one text away (Merry Shipmas 2026)
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easysink-web",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/webhook/*"]
+  },
+  "kv_namespaces": [
+    // Create with `npx wrangler kv namespace create STATE` and paste the id before deploying.
+    { "binding": "STATE", "id": "f733b3408f93470f90edaf2d6a5f7bf0" }
+  ],
+  "vars": {
+    // OpenRouter (OpenAI-compatible) — ONLY zero-priced ":free" models; non-free ids are refused in code.
+    "OPENROUTER_BASE_URL": "https://openrouter.ai/api/v1",
+    "OPENROUTER_MODEL": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "OPENROUTER_FALLBACK_MODELS": "nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,meta/muse-ember-1.1:free",
+    "PUBLIC_URL": "https://easysink-web.notingbad.workers.dev",
+    // Linq Partner API v3 (iMessage)
+    "LINQ_API_BASE": "https://api.linqapp.com/api/partner/v3",
+    // Public iMessage number shown in the web reader (fill in after Linq signup, E.164)
+    "LINQ_PUBLIC_NUMBER": "",
+    // Merry Shipmas ingest endpoint (copy from the project page snippet); empty = disabled
+    "MS_INGEST_URL": ""
+  }
+  // Secrets (never committed): wrangler secret put OPENROUTER_API_KEY / LINQ_API_KEY / LINQ_WEBHOOK_SECRET / MS_INGEST_KEY
+}

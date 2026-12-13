@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local dev. Leave OPENROUTER_API_KEY / LINQ_API_KEY empty to run in mock / dry-run mode.
+OPENROUTER_API_KEY=
+LINQ_API_KEY=
+# Local test secret (base64 of "easysink-local-dev-secret-0123456789"); real one comes from Linq's webhook subscription
+LINQ_WEBHOOK_SECRET=whsec_ZWFzeXNpbmstbG9jYWwtZGV2LXNlY3JldC0wMTIzNDU2Nzg5
+MS_INGEST_KEY=
+DEV_MODE=1

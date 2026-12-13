@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>EasySink · 读英文原版，一句一句读懂</title>
+  <meta name="description" content="给中文读者的英文原版沉浸式阅读器：点一句话，看贴合上下文的中文讲解；也可以在 iMessage 里发句子给我们。" />
+  <meta name="theme-color" content="#f6f0e4" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b4532a'/%3E%3Cpath d='M16 18h14a6 6 0 0 1 6 6v24a5 5 0 0 0-5-5H16zM48 18H38a6 6 0 0 0-6 6v24a5 5 0 0 1 5-5h11z' fill='%23fff7ea'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" id="homeBtn" aria-label="回到书架">
+      <span class="logo" aria-hidden="true"></span>
+      <span class="brand-name">EasySink</span>
+    </button>
+    <div class="reader-title" id="readerTitle" hidden>
+      <span id="bookTitle"></span>
+      <select id="chapterSelect" aria-label="选择章节"></select>
+    </div>
+    <nav class="top-actions">
+      <button class="chip" id="fontBtn" title="字号" hidden>Aa</button>
+      <button class="chip" id="themeBtn" title="切换日间/夜间">夜间</button>
+      <button class="chip" id="wordsBtn">生词本 <span class="badge" id="wordCount">0</span></button>
+    </nav>
+  </header>
+
+  <!-- Library -->
+  <main id="library" class="library">
+    <section class="hero">
+      <p class="eyebrow">给中文读者的英文原版伴读</p>
+      <h1>读原版，<br class="m" />卡住的句子点一下就懂</h1>
+      <p class="lede">点任意一句话，立刻看到<strong>贴合上下文</strong>的中文意思、难词和长句结构。不用切出去查词典，读得下去，才读得完。</p>
+      <div class="imsg-card" id="imsgCard">
+        <span class="imsg-icon" aria-hidden="true"></span>
+        <div>
+          <strong>在读纸书或别的 App？</strong>
+          <span id="imsgText">把卡住的句子用 iMessage 发给 EasySink，一条消息讲清楚。（号码即将开放）</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="section-title">从这三本开始</h2>
+      <div class="shelf" id="shelf"></div>
+      <p class="fineprint">内置书目来自 Standard Ebooks，正文在美国属于公有领域。</p>
+    </section>
+
+    <section class="how">
+      <div><b>1</b><h3>点一句</h3><p>读到看不懂的地方，点那句话；也可以只选中一个词或短语。</p></div>
+      <div><b>2</b><h3>看讲解</h3><p>自然的中文意译 + 只挑真正难的词 + 长句拆解 + 这句在情节里的作用。</p></div>
+      <div><b>3</b><h3>接着读</h3><p>还不懂就点「再简单点」；想记住的词收进生词本。</p></div>
+    </section>
+    <footer class="site-foot">EasySink · Merry Shipmas 2026 · 讲解由 OpenRouter 免费模型生成，仅供学习参考</footer>
+  </main>
+
+  <!-- Reader -->
+  <main id="reader" class="reader" hidden>
+    <div class="stage">
+      <button class="turn prev" id="prevBtn" aria-label="上一页">‹</button>
+      <div class="book" id="book">
+        <div class="viewport" id="viewport">
+          <article class="flow" id="flow" lang="en"></article>
+        </div>
+      </div>
+      <button class="turn next" id="nextBtn" aria-label="下一页">›</button>
+    </div>
+    <div class="reader-foot">
+      <span id="pageInfo"></span>
+      <span class="hint" id="hint">点一句话看讲解 · ← → 翻页</span>
+    </div>
+  </main>
+
+  <!-- Explanation panel -->
+  <aside class="panel" id="panel" aria-hidden="true">
+    <div class="panel-grip" aria-hidden="true"></div>
+    <div class="panel-head">
+      <span class="panel-label" id="panelLabel">讲解</span>
+      <button class="icon-btn" id="closePanel" aria-label="关闭">×</button>
+    </div>
+    <blockquote class="quote" id="quote" lang="en"></blockquote>
+    <div class="panel-body" id="panelBody"></div>
+    <div class="panel-actions">
+      <button class="btn" id="simplerBtn">再简单点</button>
+      <a class="btn ghost" id="smsBtn" hidden>发到 iMessage</a>
+      <button class="btn ghost" id="copyBtn">复制</button>
+    </div>
+  </aside>
+
+  <!-- Word list -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="panel-head">
+      <span class="panel-label">生词本</span>
+      <button class="icon-btn" id="closeDrawer" aria-label="关闭">×</button>
+    </div>
+    <div id="wordList" class="word-list"></div>
+    <div class="panel-actions"><button class="btn ghost" id="exportWords">复制全部</button></div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

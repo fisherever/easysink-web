@@ -1,0 +1,35 @@
+[
+ {
+  "id": "sherlock-holmes",
+  "title": "The Adventures of Sherlock Holmes",
+  "titleZh": "福尔摩斯探案集",
+  "author": "Arthur Conan Doyle",
+  "year": 1892,
+  "level": "B1–B2",
+  "blurb": "12 个独立短篇，一晚读完一篇。",
+  "chapterCount": 3,
+  "words": 24642
+ },
+ {
+  "id": "pride-and-prejudice",
+  "title": "Pride and Prejudice",
+  "titleZh": "傲慢与偏见",
+  "author": "Jane Austen",
+  "year": 1813,
+  "level": "B2",
+  "blurb": "长难句最多，最能练句子结构。",
+  "chapterCount": 6,
+  "words": 7681
+ },
+ {
+  "id": "great-gatsby",
+  "title": "The Great Gatsby",
+  "titleZh": "了不起的盖茨比",
+  "author": "F. Scott Fitzgerald",
+  "year": 1925,
+  "level": "B2–C1",
+  "blurb": "篇幅短、比喻多，最考验意译。",
+  "chapterCount": 3,
+  "words": 15900
+ }
+]
