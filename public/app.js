@@ -1,4 +1,7 @@
 /* EasySink web reader — vanilla JS, no build step. */
+// Models (and older cached answers) sometimes put "—"/"无" in the meaning column and the real gloss in the note.
+const isFiller = (v) => !v || /^[\s—–\-。.]*$/.test(v) || /^\s*(无|没有|none)[。.]?\s*$/i.test(v);
+const fixKp = (k) => isFiller(k.meaning) ? { ...k, meaning: isFiller(k.note) ? "" : k.note, note: undefined } : (isFiller(k.note) ? { ...k, note: undefined } : k);
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -293,46 +296,137 @@
   }
   $("closePanel").onclick = closePanel;
 
+  // Streams the explanation over SSE: the meaning appears first, then hard words, structure, tip.
+  const NO_MEANING_MS = 25000; // client-side guard: never stare at a skeleton longer than this
+  const TOTAL_MS = 50000;
+  function loadingHtml(msg) {
+    return `<div class="skeleton tall w80"></div><div class="skeleton"></div><div class="skeleton w60"></div><div class="skeleton w80"></div><p class="loading-text" id="loadingText">${esc(msg)}</p>`;
+  }
+  function showError(msg) {
+    $("panelBody").innerHTML = `<div class="empty">没讲出来 😵<br/>${esc(msg)}<br/><button class="btn" id="retryBtn" style="margin-top:12px">再试一次</button></div>`;
+    $("retryBtn").onclick = runExplain;
+  }
+
   async function runExplain() {
     const a = state.active;
     const body = { sentence: a.sentence, context: a.context, book: state.book.title, focus: a.focus, level: state.level };
     const key = JSON.stringify(body);
+    if (state.abort) state.abort.abort();
     $("simplerBtn").disabled = true;
-    $("panelBody").innerHTML = `<div class="skeleton tall w80"></div><div class="skeleton"></div><div class="skeleton w60"></div><div class="skeleton w80"></div><p class="loading-text">${state.level === "simple" ? "换个更简单的说法…" : "正在结合上下文讲解…"}</p>`;
-    try {
-      let ex = state.cache.get(key);
-      if (!ex) {
-        const res = await fetch("/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: key });
-        ex = await res.json();
-        if (!res.ok) throw new Error(ex.error || "请求失败");
-        state.cache.set(key, ex);
+    const baseMsg = state.level === "simple" ? "换个更简单的说法…" : "正在结合上下文讲解…";
+    $("panelBody").innerHTML = loadingHtml(baseMsg);
+    const cached = state.cache.get(key);
+    if (cached) {
+      state.lastEx = cached;
+      renderExplanation(cached);
+      $("simplerBtn").disabled = state.level === "simple";
+      return;
+    }
+
+    const ac = new AbortController();
+    state.abort = ac;
+    const t0 = Date.now();
+    let note = "";
+    let gotMeaning = false;
+    let finished = false;
+    let timedOut = "";
+    const tick = setInterval(() => {
+      if (state.active !== a) { ac.abort(); return; }
+      const sec = Math.round((Date.now() - t0) / 1000);
+      const lt = $("loadingText");
+      if (lt && !gotMeaning) lt.textContent = `${note || baseMsg}${sec >= 3 ? `（${sec} 秒）` : ""}`;
+      if (!gotMeaning && Date.now() - t0 > NO_MEANING_MS) { timedOut = "nomeaning"; ac.abort(); }
+      else if (Date.now() - t0 > TOTAL_MS) { timedOut = "total"; ac.abort(); }
+    }, 500);
+
+    const onEvent = (type, data) => {
+      if (state.active !== a) return;
+      if (type === "model" && data.attempt > 1) note = "上一个免费模型有点慢，换一个继续…";
+      else if (type === "switch") note = "上一个免费模型有点慢，换一个继续…";
+      else if (type === "partial") {
+        gotMeaning = true;
+        const ex = { ...data.ex, model: data.model };
+        state.lastEx = ex;
+        renderExplanation(ex, true);
+      } else if (type === "done") {
+        finished = true;
+        gotMeaning = true;
+        if (!data.ex.partial) state.cache.set(key, data.ex);
+        state.lastEx = data.ex;
+        renderExplanation(data.ex);
+      } else if (type === "error") {
+        finished = true;
+        showError(data.message || "讲解服务暂时不可用");
       }
-      if (state.active !== a) return; // user moved on
-      state.lastEx = ex;
-      renderExplanation(ex);
+    };
+
+    try {
+      const res = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+        body: key,
+        signal: ac.signal,
+      });
+      const ct = res.headers.get("Content-Type") || "";
+      if (!ct.includes("text/event-stream")) {
+        // Plain JSON (errors like 429/400, or an older server).
+        const ex = await res.json();
+        if (!res.ok) throw new Error(ex.error || "请求失败");
+        onEvent("done", { ex });
+      } else {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const block = buf.slice(0, i);
+            buf = buf.slice(i + 2);
+            let ev = "message", data = "";
+            for (const line of block.split("\n")) {
+              if (line.startsWith("event:")) ev = line.slice(6).trim();
+              else if (line.startsWith("data:")) data += line.slice(5).trim();
+            }
+            if (data) { try { onEvent(ev, JSON.parse(data)); } catch {} }
+          }
+        }
+        if (!finished && state.active === a) {
+          if (gotMeaning && state.lastEx) renderExplanation({ ...state.lastEx, partial: true });
+          else throw new Error("连接中断了");
+        }
+      }
     } catch (err) {
       if (state.active !== a) return;
-      $("panelBody").innerHTML = `<div class="empty">没讲出来 😵<br/>${esc(err.message)}<br/><button class="btn" id="retryBtn" style="margin-top:12px">再试一次</button></div>`;
-      $("retryBtn").onclick = runExplain;
+      if (gotMeaning && state.lastEx && !finished) renderExplanation({ ...state.lastEx, partial: true });
+      else if (timedOut === "nomeaning") showError("免费模型这会儿太忙，等了 25 秒还没出结果。");
+      else if (!finished) showError(err.name === "AbortError" ? "请求超时了" : err.message);
     } finally {
-      $("simplerBtn").disabled = state.level === "simple";
+      clearInterval(tick);
+      if (state.abort === ac) state.abort = null;
+      if (state.active === a) $("simplerBtn").disabled = state.level === "simple";
     }
   }
 
-  function renderExplanation(ex) {
+  function renderExplanation(ex, streaming = false) {
     const inList = (t) => state.words.some((w) => w.term.toLowerCase() === t.toLowerCase());
     let h = "";
     if (ex.answer) h += `<h4>回答</h4><p class="answer">${esc(ex.answer)}</p>`;
-    h += `<h4>${state.level === "simple" ? "简单说" : "意思"}</h4><p class="translation">${esc(ex.translation)}</p>`;
+    h += `<h4>${state.level === "simple" ? "简单说" : "意思"}</h4><p class="translation">${esc(ex.translation)}${streaming && !(ex.keyPoints && ex.keyPoints.length) && !ex.structure && !ex.tip ? '<span class="caret"></span>' : ""}</p>`;
     if (ex.keyPoints && ex.keyPoints.length) {
-      h += `<h4>难点</h4>` + ex.keyPoints.map((k, i) => `<div class="kp"><div><span class="term" lang="en">${esc(k.term)}</span> — ${esc(k.meaning)}${k.note ? `<div class="note">${esc(k.note)}</div>` : ""}</div><button class="star${inList(k.term) ? " on" : ""}" data-i="${i}">${inList(k.term) ? "已收藏" : "＋生词"}</button></div>`).join("");
+      h += `<h4>难点</h4>` + ex.keyPoints.map((k0) => fixKp(k0)).map((k, i) => `<div class="kp"><div><span class="term" lang="en">${esc(k.term)}</span> — ${esc(k.meaning)}${k.note && !/^[\s—–\-。.]*$/.test(k.note) ? `<div class="note">${esc(k.note)}</div>` : ""}</div><button class="star${inList(k.term) ? " on" : ""}" data-i="${i}">${inList(k.term) ? "已收藏" : "＋生词"}</button></div>`).join("");
     }
     if (ex.structure) h += `<h4>结构</h4><p>${esc(ex.structure)}</p>`;
     if (ex.tip) h += `<h4>读下去</h4><p>${esc(ex.tip)}</p>`;
+    if (streaming) h += `<div class="skeleton w60"></div><p class="loading-text">继续讲难点和结构…</p>`;
     if (ex.mock) h += `<div class="demo-note">演示模式：服务器尚未接入模型，以上为示例内容。</div>`;
-    h += `<div class="meta">${ex.mock ? "示例" : `由 ${esc(ex.model)}（OpenRouter 免费模型）生成`}${ex.cached ? " · 缓存" : ""} · 仅供学习参考</div>`;
+    if (ex.partial) h += `<div class="demo-note">模型中途卡住了，后面的部分没讲完。<button class="btn ghost" id="retryBtn" style="margin-left:6px">重新讲</button></div>`;
+    if (!streaming) h += `<div class="meta">${ex.mock ? "示例" : `由 ${esc(ex.model)}（OpenRouter 免费模型）生成`}${ex.cached ? " · 缓存" : ""} · 仅供学习参考</div>`;
     $("panelBody").innerHTML = h;
-    $("panelBody").querySelectorAll(".star").forEach((b) => (b.onclick = () => toggleWord(ex.keyPoints[Number(b.dataset.i)], b)));
+    $("panelBody").querySelectorAll(".star").forEach((b) => (b.onclick = () => toggleWord(fixKp(ex.keyPoints[Number(b.dataset.i)]), b)));
+    if (ex.partial && $("retryBtn")) $("retryBtn").onclick = runExplain;
   }
 
   $("simplerBtn").onclick = () => { state.level = "simple"; runExplain(); };

@@ -8,7 +8,8 @@
     "typecheck": "tsc",
     "books": "python3 tools/build_books.py /tmp",
     "test:webhook": "node scripts/mock-linq.mjs",
-    "test:explain": "node scripts/smoke.mjs"
+    "test:explain": "node scripts/smoke.mjs",
+    "test:stream": "node scripts/stream-test.mjs"
   },
   "license": "MIT",
   "devDependencies": {

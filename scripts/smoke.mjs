@@ -27,6 +27,16 @@ const ex = await r.json();
 check(r.ok && ex.translation && Array.isArray(ex.keyPoints), "explain returns structured JSON");
 console.log(JSON.stringify(ex, null, 1));
 
+r = await fetch(BASE + "/api/explain", {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+  body: JSON.stringify({ sentence: "To Sherlock Holmes she is always the woman.", book: "Sherlock Holmes" }),
+});
+const sse = await r.text();
+const evs = [...sse.matchAll(/^event: (\w+)$/gm)].map((m) => m[1]);
+check((r.headers.get("content-type") || "").includes("text/event-stream") && evs.indexOf("partial") >= 0 && evs.at(-1) === "done" && evs.indexOf("partial") < evs.indexOf("done"),
+  `explain streams over SSE: partial before done (${evs.join(",")})`);
+
 r = await fetch(BASE + "/api/explain", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sentence: "你好" }) });
 check(r.status === 400, "rejects non-English input");
 r = await fetch(BASE + "/api/debug/nothing");

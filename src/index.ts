@@ -1,5 +1,5 @@
 import type { Env } from "./env";
-import { explain, normalizeRequest } from "./explain";
+import { explain, explainStream, normalizeRequest, type StreamEvent } from "./explain";
 import { handleWebhook } from "./webhook";
 
 // Best-effort per-isolate rate limit for the public explain endpoint (protects model credits).
@@ -42,6 +42,42 @@ export default {
       }
       const req = normalizeRequest(body);
       if (typeof req === "string") return json({ error: req }, 400);
+      // Streaming (SSE): the meaning shows up as soon as the model writes it.
+      if ((request.headers.get("Accept") || "").includes("text/event-stream")) {
+        const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+        const writer = writable.getWriter();
+        const enc = new TextEncoder();
+        let closed = false;
+        const send = async (e: StreamEvent) => {
+          if (closed) return;
+          try {
+            await writer.write(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`));
+          } catch {
+            closed = true; // client went away
+          }
+        };
+        ctx.waitUntil(
+          (async () => {
+            try {
+              await writer.write(enc.encode(": connected\n\n")).catch(() => {}); // flush headers immediately
+              await explainStream(env, req, send);
+            } catch (e) {
+              console.error("explain stream error", (e as Error).message);
+              await send({ type: "error", message: "讲解服务暂时不可用，请稍后再试" });
+            } finally {
+              closed = true;
+              await writer.close().catch(() => {});
+            }
+          })(),
+        );
+        return new Response(readable, {
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Accel-Buffering": "no",
+          },
+        });
+      }
       try {
         return json(await explain(env, req));
       } catch (e) {

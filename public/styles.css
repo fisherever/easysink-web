@@ -170,7 +170,7 @@ html[data-theme="dark"] .book.spread::before { background: linear-gradient(90deg
 .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 6px; }
 .panel-label { font-weight: 700; color: var(--accent); font-size: 14px; letter-spacing: 1px; }
 .icon-btn { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--ink-soft); padding: 2px 6px; }
-.quote { margin: 4px 18px 8px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--paper); border-radius: 0 10px 10px 0; font-family: var(--serif); font-size: 16px; line-height: 1.6; max-height: 9.5em; overflow: auto; }
+.quote { margin: 4px 18px 8px; padding: 10px 14px 0; border-left: 3px solid var(--accent); border-bottom: 10px solid transparent; background: var(--paper); border-radius: 0 10px 10px 0; font-family: var(--serif); font-size: 16px; line-height: 1.6; max-height: calc(6 * 1.6em + 20px); overflow-y: auto; overscroll-behavior: contain; }
 .quote mark { background: var(--hl-strong); color: inherit; border-radius: 2px; }
 .panel-body { flex: 1; overflow: auto; padding: 6px 18px 12px; line-height: 1.75; font-size: 15.5px; }
 .panel-body h4 { margin: 14px 0 4px; font-size: 13px; color: var(--ink-soft); font-weight: 600; letter-spacing: 1px; }
@@ -223,3 +223,5 @@ html[data-theme="dark"] .book.spread::before { background: linear-gradient(90deg
   .panel-grip { display: block; width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; }
   .chip { padding: 6px 10px; }
 }
+.caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--ink-soft); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }

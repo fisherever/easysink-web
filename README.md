@@ -39,7 +39,13 @@ Linq API base (visible in `wrangler.jsonc`): `https://api.linqapp.com/api/partne
 - OpenAI-compatible endpoint: **`https://openrouter.ai/api/v1`** (`OPENROUTER_BASE_URL` in `wrangler.jsonc`)
 - Default model: **`nvidia/nemotron-3-ultra-550b-a55b:free`** (`OPENROUTER_MODEL`)
 - Fallbacks, tried in order on 429 / 5xx / timeout / unparseable output (`OPENROUTER_FALLBACK_MODELS`):
-  `nvidia/nemotron-3.5-super-vl:free`, `google/gemma-4-31b-it:free`, `meta/muse-ember-1.1:free`
+  `nvidia/nemotron-3.5-super-vl:free`, `google/gemma-4-31b-it:free`, `meta/muse-ember-1.1:free`, `nvidia/nemotron-3.5-lightning:free`
+- **Streaming (v2)**: `/api/explain` with `Accept: text/event-stream` streams Server-Sent Events. The model writes
+  line-delimited sections with the meaning (意思) first, so the reader sees it within seconds while hard words and
+  structure follow. Fail fast: a model gets ~7 s to show a first visible token (reasoning is turned off), and if the
+  current model is silent for 3.5 s the next free model starts in parallel — the first to write the meaning wins.
+  If no meaning has appeared after 20 s the reader gets a clear message and a retry button. Plain JSON still works
+  (the iMessage webhook uses it).
 - **Only ids ending in `:free` are ever called** — anything else is filtered out in `modelChain()`; no paid fallback exists.
 - Results are cached in KV for 30 days by SHA-256 of (level, book, sentence, focus); follow-up questions are not cached.
 - With no `OPENROUTER_API_KEY` the app runs in **mock mode**: canned, clearly-labelled sample explanations (real ones for each book's opening sentence) so the UI and bot can be tested offline.
@@ -52,7 +58,8 @@ The default was picked on 2026-12-13 after a liveness probe of OpenRouter's zero
 npm install
 cp .dev.vars.example .dev.vars        # leave keys empty → mock / dry-run mode
 npm run dev                           # wrangler dev → http://127.0.0.1:8787
-npm run test:explain                  # smoke test: reader, books, /api/explain
+npm run test:explain                  # smoke test: reader, books, /api/explain (JSON + SSE)
+npm run test:stream                   # offline: streaming parser, timeout fallback, hedging, caps, cache
 npm run test:webhook                  # signs and posts sample Linq webhooks (11 checks)
 OPENROUTER_API_KEY=... node scripts/live-explain.mjs   # one real explain call under Node (optional)
 ```
